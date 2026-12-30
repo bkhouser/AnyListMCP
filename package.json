@@ -1,0 +1,18 @@
+{
+  "name": "anylist-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.9.0" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/stdio.js",
+    "test": "node --test",
+    "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "protobufjs": "8.8.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": { "esbuild": "0.28.2" }
+}
