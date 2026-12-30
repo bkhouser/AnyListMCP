@@ -115,3 +115,7 @@ Run `npm test` for the offline mock transport, stdio discovery, authorization an
 The tool schemas and handlers live in [src/tools.js](src/tools.js). [src/anylist.js](src/anylist.js) handles sign-in, refresh, requests and write verification. [src/wire.js](src/wire.js) implements the shopping-list subset of the protobuf protocol. [src/quantity.js](src/quantity.js) handles native quantity fields.
 
 Protocol references include [kevdliu/anylist](https://github.com/kevdliu/anylist) and [aioanylist](https://github.com/BookCatKid/aioanylist). This project is unaffiliated with AnyList.
+
+## License
+
+Released under the [MIT License](LICENSE).

@@ -1,6 +1,7 @@
 {
   "name": "anylist-mcp",
   "version": "1.0.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "engines": { "node": ">=22.9.0" },
