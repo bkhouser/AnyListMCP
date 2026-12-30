@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { categoryName } from './categories.js';
 import { itemView, ToolError } from './anylist.js';
 
 const listId = z.string().min(1).max(128).describe('The exact list ID returned by AnyList.');
@@ -6,6 +7,8 @@ const itemId = z.string().min(1).max(128).describe('The exact item ID returned b
 const name = z.string().trim().min(1).max(256);
 const quantity = z.string().trim().max(128).describe('Quantity as text, such as "2" or "1 bag". Use an empty string to clear it.');
 const notes = z.string().max(2048).describe('Item notes. Use an empty string to clear them.');
+const category = name.optional().describe('Choose the best matching category from anylist_list_lists for each item. Saved rules and consistent prior assignments take priority.');
+const addFields = { name, quantity: quantity.optional(), notes: notes.optional(), category };
 const paging = {
   offset: z.int().nonnegative().optional().describe('Start at this offset. Defaults to 0.'),
   limit: z.int().min(1).max(100).optional().describe('Page size. Defaults to 50.'),
@@ -42,11 +45,13 @@ const replace = { readOnlyHint: false, destructiveHint: true, idempotentHint: tr
 export const definitions = {
   anylist_list_lists: {
     title: 'List AnyList lists',
-    description: 'Read the names and IDs of the lists available to the connected AnyList account, including shared lists.',
+    description: 'Read list names, IDs, and available categories, including shared lists. Use before adding items.',
     schema: z.strictObject(paging),
     annotations: read,
     async run(client, args) {
-      const { values: lists, ...pagination } = page((await client.lists()).map(listInfo), args);
+      const { values: lists, ...pagination } = page((await client.lists()).map((list) => ({
+        ...listInfo(list), categories: list.categories.selected?.categories.map(categoryName) ?? [],
+      })), args);
       return { lists, ...pagination };
     },
   },
@@ -79,7 +84,7 @@ export const definitions = {
     description: 'Prefer this for multiple requested items on one list. Each entry creates a separate item. After an interrupted or rate-limited attempt, read the list first and add only missing entries.',
     schema: z.strictObject({
       listId,
-      items: z.array(z.strictObject({ name, quantity: quantity.optional(), notes: notes.optional() })).min(1).max(50),
+      items: z.array(z.strictObject(addFields)).min(1).max(50),
     }),
     annotations: add,
     async run(client, { listId, items }) {
@@ -91,7 +96,7 @@ export const definitions = {
   anylist_add_item: {
     title: 'Add an AnyList item',
     description: 'Add one new unchecked item to the specified AnyList list. Each successful call creates a separate entry. Call only when the user asks to add an item. If the list is ambiguous, ask which one.',
-    schema: z.strictObject({ listId, name, quantity: quantity.optional(), notes: notes.optional() }),
+    schema: z.strictObject({ listId, ...addFields }),
     annotations: add,
     async run(client, { listId, ...fields }) {
       const list = selectList(await client.lists(), listId);

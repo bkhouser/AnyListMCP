@@ -3,8 +3,35 @@ import protobuf from 'protobufjs/minimal.js';
 // Field numbers match the AnyList protocol documented in the upstream clients.
 // Embedded item messages travel as bytes so deletion can forward the full item.
 const schema = {
-  UserData: { fields: { lists: { type: 'ListResponse', id: 1 } } },
-  ListResponse: { fields: { newLists: { rule: 'repeated', type: 'List', id: 1 } } },
+  UserData: { fields: {
+    lists: { type: 'ListResponse', id: 1 }, settings: { type: 'Settings', id: 9 },
+  } },
+  Settings: { fields: { entries: { rule: 'repeated', type: 'Setting', id: 2 } } },
+  Setting: { fields: {
+    listId: { type: 'string', id: 3 }, groupId: { type: 'string', id: 27 },
+  } },
+  ListResponse: { fields: {
+    newLists: { rule: 'repeated', type: 'List', id: 1 },
+    contexts: { rule: 'repeated', type: 'Context', id: 6 },
+  } },
+  Context: { fields: {
+    listId: { type: 'string', id: 1 },
+    groups: { rule: 'repeated', type: 'GroupResponse', id: 7 },
+    rules: { rule: 'repeated', type: 'Rule', id: 13 },
+  } },
+  GroupResponse: { fields: { group: { type: 'Group', id: 1 } } },
+  Group: { fields: {
+    id: { type: 'string', id: 1 }, categories: { rule: 'repeated', type: 'Category', id: 5 },
+  } },
+  Category: { fields: {
+    id: { type: 'string', id: 1 }, name: { type: 'string', id: 5 }, system: { type: 'string', id: 7 },
+  } },
+  Rule: { fields: {
+    groupId: { type: 'string', id: 4 }, name: { type: 'string', id: 5 }, categoryId: { type: 'string', id: 6 },
+  } },
+  Assignment: { fields: {
+    id: { type: 'string', id: 1 }, groupId: { type: 'string', id: 2 }, categoryId: { type: 'string', id: 3 },
+  } },
   List: { fields: {
     identifier: { type: 'string', id: 1 },
     name: { type: 'string', id: 3 },
@@ -15,6 +42,8 @@ const schema = {
     identifier: { type: 'string', id: 1 }, listId: { type: 'string', id: 3 },
     name: { type: 'string', id: 4 }, details: { type: 'string', id: 5 },
     checked: { type: 'bool', id: 6 }, userId: { type: 'string', id: 12 },
+    category: { type: 'string', id: 11 }, categoryMatchId: { type: 'string', id: 13 },
+    assignments: { type: 'Assignment', rule: 'repeated', id: 20 },
     deprecatedQuantity: { type: 'string', id: 18 }, quantityPb: { type: 'Quantity', id: 21 },
   } },
   Quantity: { fields: {

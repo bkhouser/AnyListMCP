@@ -14,7 +14,7 @@ const env = {
   ANYLIST_OWNER_EMAIL: 'owner@example.test',
 };
 
-function fixture() {
+function fixture(contexts = []) {
   const lists = [
     { identifier: 'groceries', name: 'Groceries', items: new Map() },
     { identifier: 'market', name: 'Market', items: new Map() },
@@ -54,7 +54,7 @@ function fixture() {
         return new Response(null, { status: 401 });
       }
       if (route === '/data/user-data/get') {
-        return new Response(UserData.encode({ lists: { newLists: lists.map((list) => ({
+        return new Response(UserData.encode({ lists: { contexts, newLists: lists.map((list) => ({
           ...list, items: [...list.items.values()].map(Item.encode),
         })) } }));
       }
@@ -252,6 +252,31 @@ test('batches adds and pauses after a rate-limited readback without replaying wr
   assert.match(limited.content[0].text, /429.*120 seconds.*already have synced/);
   assert.equal((await add(items)).isError, true);
   assert.equal(reads, 4);
+  assert.equal(transport.counts().writeAttempts, 2);
+});
+
+test('honors list rules, validates batch suggestions and verifies category readback', async () => {
+  const transport = fixture([{
+    listId: 'market',
+    groups: [{ group: { id: 'g', categories: [
+      { id: 'p', name: 'Produce', system: 'produce' }, { id: 'c', name: 'Farm stand' },
+    ] } }],
+    rules: [{ groupId: 'g', name: 'apples', categoryId: 'c' }],
+  }]);
+  const client = new AnyList(transport.fetch);
+  const call = (name, args) => callTool('anylist_' + name, args, client, env);
+  const lists = await call('list_lists', {});
+  assert.deepEqual(lists.structuredContent.lists[1].categories, ['Produce', 'Farm stand']);
+  const added = await call('add_items', { listId: 'market', items: [
+    { name: 'Apples', category: 'Produce' }, { name: 'Bananas', category: 'Produce' },
+  ] });
+  assert.deepEqual(added.structuredContent.items.map((item) => item.category), ['Farm stand', 'Produce']);
+  const repeat = await call('add_item', { listId: 'market', name: 'bananas' });
+  assert.equal(repeat.structuredContent.item.category, 'Produce');
+  const invalid = await call('add_items', { listId: 'market', items: [
+    { name: 'Rice' }, { name: 'Fish', category: 'Unknown' },
+  ] });
+  assert.equal(invalid.isError, true);
   assert.equal(transport.counts().writeAttempts, 2);
 });
 

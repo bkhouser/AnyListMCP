@@ -79,6 +79,10 @@ Reads accept a zero-based `offset` and a `limit` of 1–100 (default 50). Follow
 
 Names must be nonblank and at most 256 characters. Quantity is text up to 128 characters. Notes allow 2,048 characters. An empty quantity or note clears it. Omitted update fields are preserved.
 
+### Categories
+
+Read `anylist_list_lists` to see each list’s active categories. For both add tools, supply an optional `category` per item using an exact name from that list. The server checks saved rules first, then consistent category assignments for the same item name on the list, then the supplied suggestion. An unknown or ambiguous suggestion rejects the entire batch before writing. Without a match, AnyList may show Other. Existing items and saved rules are untouched.
+
 Example batch arguments:
 
 ```json

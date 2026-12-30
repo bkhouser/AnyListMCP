@@ -1,5 +1,6 @@
 import { Item, Operations, UserData } from './wire.js';
 import { encodeQuantity, quantityMatches } from './quantity.js';
+import { categoryContext, categorize, itemCategory, categoryName } from './categories.js';
 
 const origin = 'https://www.anylist.com';
 const updatePath = '/data/shopping-lists/update';
@@ -31,6 +32,7 @@ export function itemView(item) {
     name: item.name,
     quantity: quantity?.rawQuantity || formattedQuantity || item.deprecatedQuantity,
     notes: item.details,
+    ...(item.categoryName ? { category: item.categoryName } : {}),
     checked: item.checked,
   };
 }
@@ -163,13 +165,20 @@ export class AnyList {
     await this.#prepareSession();
     const response = await this.#request('/data/user-data/get');
     try {
-      const { lists } = UserData.decode(new Uint8Array(await response.arrayBuffer()));
+      const { lists, settings } = UserData.decode(new Uint8Array(await response.arrayBuffer()));
       if (!lists) throw new Error();
-      return lists.newLists.filter((list) => list.identifier).map((list) => ({
-        id: list.identifier,
-        name: list.name,
-        newListItemPosition: list.newListItemPosition,
-        items: list.items.map((wire) => ({ data: Item.decode(wire), wire })),
+      return await Promise.all(lists.newLists.filter((list) => list.identifier).map(async (list) => {
+        const id = list.identifier;
+        const context = lists.contexts.find((entry) => entry.listId === id);
+        const selected = settings?.entries.find((entry) => entry.listId === id)?.groupId;
+        const categories = await categoryContext(id, context, selected);
+        const items = list.items.map((wire) => {
+          const data = Item.decode(wire);
+          const category = itemCategory(categories.selected, data);
+          if (category) data.categoryName = categoryName(category);
+          return { data, wire };
+        });
+        return { id, name: list.name, newListItemPosition: list.newListItemPosition, categories, items };
       }));
     } catch {
       throw new ToolError('AnyList returned an unrecognized list response.');
@@ -206,9 +215,13 @@ export class AnyList {
   }
 
   async addMany(list, entries) {
-    const items = entries.map(({ name, quantity, notes }) => ({
-      identifier: id(), listId: list.id, name, details: notes, checked: false, userId: this.#session.user,
-      ...(quantity === undefined ? {} : encodeQuantity(quantity)),
+    const items = await Promise.all(entries.map(async ({ name, quantity, notes, category }) => {
+      const assigned = await categorize(list, name, category);
+      if (!assigned) throw new ToolError('Unknown or ambiguous category. Check anylist_list_lists before adding items.');
+      return {
+        identifier: id(), listId: list.id, name, details: notes, checked: false, userId: this.#session.user,
+        ...(quantity === undefined ? {} : encodeQuantity(quantity)), ...assigned,
+      };
     }));
     const operations = items.map((item) => ({
       handler: 'add-shopping-list-item', listItemId: item.identifier, listItem: encodeItem(item),
@@ -219,6 +232,8 @@ export class AnyList {
     const saved = await this.#writeMany(list.id, operations, (fresh) => items.every((expected) => {
       const item = fresh.items.find(({ data }) => data.identifier === expected.identifier)?.data;
       return item?.name === expected.name && (!expected.quantityPb || quantityMatches(item, expected))
+        && expected.assignments.every((assignment) => item.assignments.some((entry) =>
+          entry.groupId === assignment.groupId && entry.categoryId === assignment.categoryId))
         && (expected.details === undefined || item.details === expected.details);
     }), description);
     return items.map((item) => saved.items.find(({ data }) => data.identifier === item.identifier).data);
